@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>메모장</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #f8f9fa;
+      --surface: #ffffff;
+      --border: #e2e6ea;
+      --text: #1a1d21;
+      --muted: #6b7280;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+      --cat-daily: #10b981;
+      --cat-todo: #f59e0b;
+      --cat-mind: #8b5cf6;
+      --cat-idea: #06b6d4;
+      --cat-etc: #6b7280;
+    }
+
+    body {
+      font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 280px 1fr;
+      min-height: 100vh;
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+
+    @media (max-width: 768px) {
+      .layout { grid-template-columns: 1fr; }
+      .sidebar { max-height: 220px; border-right: none; border-bottom: 1px solid var(--border); }
+    }
+
+    .sidebar {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .sidebar-head {
+      padding: 1rem 1rem 0.75rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .sidebar-head h1 {
+      font-size: 1.1rem;
+      font-weight: 600;
+      margin-bottom: 0.75rem;
+    }
+
+    .filter-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+    }
+
+    .filter-tabs button {
+      font-size: 0.72rem;
+      padding: 0.3rem 0.55rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    .filter-tabs button.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .memo-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0.5rem;
+    }
+
+    .memo-item {
+      width: 100%;
+      text-align: left;
+      padding: 0.65rem 0.75rem;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      cursor: pointer;
+      font-family: inherit;
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    .memo-item:hover { background: #f3f4f6; }
+    .memo-item.active { background: #eff6ff; }
+
+    .memo-item-title {
+      font-size: 0.88rem;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 0.25rem;
+    }
+
+    .memo-item-meta {
+      font-size: 0.72rem;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      font-size: 0.65rem;
+      padding: 0.1rem 0.4rem;
+      border-radius: 4px;
+      color: #fff;
+      font-weight: 500;
+    }
+
+    .badge.daily { background: var(--cat-daily); }
+    .badge.todo { background: var(--cat-todo); }
+    .badge.mind { background: var(--cat-mind); }
+    .badge.idea { background: var(--cat-idea); }
+    .badge.etc { background: var(--cat-etc); }
+
+    .sidebar-foot {
+      padding: 0.75rem;
+      border-top: 1px solid var(--border);
+    }
+
+    .main {
+      display: flex;
+      flex-direction: column;
+      padding: 1.25rem 1.5rem 1.5rem;
+      gap: 1rem;
+      overflow-y: auto;
+    }
+
+    .main-empty {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .editor-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .dates {
+      font-size: 0.78rem;
+      color: var(--muted);
+      text-align: right;
+      line-height: 1.5;
+    }
+
+    .field-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      align-items: center;
+    }
+
+    label {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    select, input[type="text"] {
+      font-family: inherit;
+      font-size: 0.9rem;
+      padding: 0.5rem 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    #title {
+      flex: 1;
+      min-width: 200px;
+      font-size: 1.15rem;
+      font-weight: 600;
+      border: none;
+      border-bottom: 2px solid var(--border);
+      border-radius: 0;
+      padding: 0.35rem 0;
+      outline: none;
+    }
+
+    #title:focus { border-bottom-color: var(--accent); }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .card-label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 0.6rem 1rem;
+      border-bottom: 1px solid var(--border);
+      background: #fafbfc;
+    }
+
+    #body {
+      width: 100%;
+      min-height: 200px;
+      padding: 1rem 1.25rem;
+      border: none;
+      outline: none;
+      resize: vertical;
+      font-family: "SF Mono", "Consolas", "D2Coding", monospace;
+      font-size: 0.92rem;
+      line-height: 1.7;
+    }
+
+    .comments-section .card-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .comment-count {
+      font-weight: 400;
+      text-transform: none;
+      letter-spacing: 0;
+    }
+
+    .comment-list {
+      padding: 0.75rem 1rem;
+      max-height: 240px;
+      overflow-y: auto;
+    }
+
+    .comment {
+      padding: 0.65rem 0;
+      border-bottom: 1px solid #f0f1f3;
+    }
+
+    .comment:last-child { border-bottom: none; }
+
+    .comment-text {
+      font-size: 0.9rem;
+      line-height: 1.55;
+      margin-bottom: 0.35rem;
+      white-space: pre-wrap;
+    }
+
+    .comment-meta {
+      font-size: 0.72rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .comment-meta button {
+      font-size: 0.7rem;
+      padding: 0.15rem 0.4rem;
+      border: none;
+      background: none;
+      color: #9ca3af;
+      cursor: pointer;
+    }
+
+    .comment-meta button:hover { color: #b91c1c; }
+
+    .comment-form {
+      display: flex;
+      gap: 0.5rem;
+      padding: 0.75rem 1rem;
+      border-top: 1px solid var(--border);
+      background: #fafbfc;
+    }
+
+    .comment-form input {
+      flex: 1;
+      font-size: 0.88rem;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin-top: auto;
+    }
+
+    .count { font-size: 0.8rem; color: var(--muted); }
+
+    .actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+
+    button {
+      font-family: inherit;
+      font-size: 0.85rem;
+      padding: 0.45rem 0.9rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    button:hover { background: #f3f4f6; }
+
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    button.primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    button.danger:hover {
+      background: #fef2f2;
+      border-color: #fecaca;
+      color: #b91c1c;
+    }
+
+    button.block { width: 100%; }
+
+    .status {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .status.saved { color: #10b981; }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-head">
+        <h1>메모장</h1>
+        <div class="filter-tabs" id="filterTabs"></div>
+      </div>
+      <div class="memo-list" id="memoList"></div>
+      <div class="sidebar-foot">
+        <button type="button" class="primary block" id="btnNew">+ 새 메모</button>
+      </div>
+    </aside>
+
+    <main class="main" id="mainPanel">
+      <div class="main-empty" id="emptyState">메모를 선택하거나 새 메모를 만드세요.</div>
+
+      <div id="editorPanel" class="hidden">
+        <div class="editor-header">
+          <div class="field-row" style="flex:1; min-width:0;">
+            <input type="text" id="title" placeholder="제목" maxlength="120">
+          </div>
+          <div class="dates" id="dates"></div>
+        </div>
+
+        <div class="field-row">
+          <label for="category">카테고리</label>
+          <select id="category"></select>
+          <span class="status" id="status">저장됨</span>
+        </div>
+
+        <div class="card">
+          <div class="card-label">본문</div>
+          <textarea id="body" placeholder="메모 내용을 적어주세요…" spellcheck="false"></textarea>
+        </div>
+
+        <section class="comments-section card">
+          <div class="card-label">
+            댓글
+            <span class="comment-count" id="commentCount">0개</span>
+          </div>
+          <div class="comment-list" id="commentList"></div>
+          <form class="comment-form" id="commentForm">
+            <input type="text" id="commentInput" placeholder="이 메모에 대한 댓글…" maxlength="500" autocomplete="off">
+            <button type="submit" class="primary">추가</button>
+          </form>
+        </section>
+
+        <div class="toolbar">
+          <span class="count" id="count">0자</span>
+          <div class="actions">
+            <button type="button" id="btnDownload">다운로드</button>
+            <button type="button" class="danger" id="btnDelete">메모 삭제</button>
+            <button type="button" class="primary" id="btnSave">저장</button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "memo-notepad-v2";
+    const LEGACY_KEY = "memo-notepad-content";
+
+    const CATEGORIES = [
+      { id: "daily", label: "일상", badge: "daily" },
+      { id: "todo", label: "할일", badge: "todo" },
+      { id: "mind", label: "마음수련", badge: "mind" },
+      { id: "idea", label: "아이디어", badge: "idea" },
+      { id: "etc", label: "기타", badge: "etc" },
+    ];
+
+    let memos = [];
+    let activeId = null;
+    let filterCategory = "all";
+    let saveTimer = null;
+
+    const el = {
+      filterTabs: document.getElementById("filterTabs"),
+      memoList: document.getElementById("memoList"),
+      emptyState: document.getElementById("emptyState"),
+      editorPanel: document.getElementById("editorPanel"),
+      title: document.getElementById("title"),
+      category: document.getElementById("category"),
+      body: document.getElementById("body"),
+      dates: document.getElementById("dates"),
+      status: document.getElementById("status"),
+      count: document.getElementById("count"),
+      commentList: document.getElementById("commentList"),
+      commentCount: document.getElementById("commentCount"),
+      commentForm: document.getElementById("commentForm"),
+      commentInput: document.getElementById("commentInput"),
+    };
+
+    function uid() {
+      return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    }
+
+    function formatDate(iso) {
+      const d = new Date(iso);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      const h = String(d.getHours()).padStart(2, "0");
+      const min = String(d.getMinutes()).padStart(2, "0");
+      return `${y}.${m}.${day} ${h}:${min}`;
+    }
+
+    function getCategory(id) {
+      return CATEGORIES.find((c) => c.id === id) || CATEGORIES[4];
+    }
+
+    function load() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        try {
+          memos = JSON.parse(raw);
+        } catch {
+          memos = [];
+        }
+      } else {
+        const legacy = localStorage.getItem(LEGACY_KEY);
+        if (legacy) {
+          const now = new Date().toISOString();
+          memos = [{
+            id: uid(),
+            title: "이전 메모",
+            body: legacy,
+            category: "daily",
+            createdAt: now,
+            updatedAt: now,
+            comments: [],
+          }];
+          persist();
+          localStorage.removeItem(LEGACY_KEY);
+        }
+      }
+      const lastId = localStorage.getItem(STORAGE_KEY + "-active");
+      if (lastId && memos.some((m) => m.id === lastId)) activeId = lastId;
+      else if (memos.length) activeId = memos[0].id;
+    }
+
+    function persist() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(memos));
+      if (activeId) localStorage.setItem(STORAGE_KEY + "-active", activeId);
+    }
+
+    function getActive() {
+      return memos.find((m) => m.id === activeId) || null;
+    }
+
+    function setStatus(text, saved) {
+      el.status.textContent = text;
+      el.status.classList.toggle("saved", saved);
+    }
+
+    function updateCount() {
+      const body = el.body.value;
+      const len = body.length;
+      const lines = body ? body.split("\n").length : 0;
+      el.count.textContent = `${len}자 · ${lines}줄`;
+    }
+
+    function renderFilters() {
+      const tabs = [{ id: "all", label: "전체" }, ...CATEGORIES];
+      el.filterTabs.innerHTML = tabs
+        .map(
+          (t) =>
+            `<button type="button" data-filter="${t.id}" class="${filterCategory === t.id ? "active" : ""}">${t.label}</button>`
+        )
+        .join("");
+      el.filterTabs.querySelectorAll("button").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          filterCategory = btn.dataset.filter;
+          renderFilters();
+          renderList();
+        });
+      });
+    }
+
+    function renderList() {
+      const filtered =
+        filterCategory === "all"
+          ? [...memos]
+          : memos.filter((m) => m.category === filterCategory);
+      filtered.sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
+
+      if (!filtered.length) {
+        el.memoList.innerHTML =
+          '<p style="padding:1rem;font-size:0.85rem;color:var(--muted);">메모가 없습니다.</p>';
+        return;
+      }
+
+      el.memoList.innerHTML = filtered
+        .map((m) => {
+          const cat = getCategory(m.category);
+          const title = m.title.trim() || "(제목 없음)";
+          return `
+            <button type="button" class="memo-item ${m.id === activeId ? "active" : ""}" data-id="${m.id}">
+              <div class="memo-item-title">${escapeHtml(title)}</div>
+              <div class="memo-item-meta">
+                <span class="badge ${cat.badge}">${cat.label}</span>
+                <span>${formatDate(m.updatedAt)}</span>
+                ${m.comments.length ? `<span>💬 ${m.comments.length}</span>` : ""}
+              </div>
+            </button>`;
+        })
+        .join("");
+
+      el.memoList.querySelectorAll(".memo-item").forEach((btn) => {
+        btn.addEventListener("click", () => selectMemo(btn.dataset.id));
+      });
+    }
+
+    function escapeHtml(s) {
+      const div = document.createElement("div");
+      div.textContent = s;
+      return div.innerHTML;
+    }
+
+    function renderComments(memo) {
+      const list = memo.comments.slice().sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
+      el.commentCount.textContent = `${list.length}개`;
+
+      if (!list.length) {
+        el.commentList.innerHTML =
+          '<p style="font-size:0.85rem;color:var(--muted);">메모 내용을 읽고 생각·후속 할 일 등을 댓글로 남겨보세요.</p>';
+        return;
+      }
+
+      el.commentList.innerHTML = list
+        .map(
+          (c) => `
+          <article class="comment">
+            <p class="comment-text">${escapeHtml(c.text)}</p>
+            <div class="comment-meta">
+              <time>${formatDate(c.createdAt)}</time>
+              <button type="button" data-comment-id="${c.id}">삭제</button>
+            </div>
+          </article>`
+        )
+        .join("");
+
+      el.commentList.querySelectorAll("[data-comment-id]").forEach((btn) => {
+        btn.addEventListener("click", () => deleteComment(btn.dataset.commentId));
+      });
+    }
+
+    function fillEditor(memo) {
+      el.title.value = memo.title;
+      el.category.value = memo.category;
+      el.body.value = memo.body;
+      el.dates.innerHTML = `
+        <div>작성: ${formatDate(memo.createdAt)}</div>
+        <div>수정: ${formatDate(memo.updatedAt)}</div>`;
+      updateCount();
+      renderComments(memo);
+    }
+
+    function showEditor(show) {
+      el.emptyState.classList.toggle("hidden", show);
+      el.editorPanel.classList.toggle("hidden", !show);
+    }
+
+    function selectMemo(id) {
+      syncFromForm();
+      activeId = id;
+      persist();
+      const memo = getActive();
+      if (!memo) {
+        showEditor(false);
+        renderList();
+        return;
+      }
+      showEditor(true);
+      fillEditor(memo);
+      renderList();
+      setStatus("저장됨", true);
+    }
+
+    function syncFromForm() {
+      const memo = getActive();
+      if (!memo) return;
+      memo.title = el.title.value;
+      memo.category = el.category.value;
+      memo.body = el.body.value;
+    }
+
+    function saveMemo() {
+      const memo = getActive();
+      if (!memo) return;
+      syncFromForm();
+      memo.updatedAt = new Date().toISOString();
+      persist();
+      renderList();
+      el.dates.innerHTML = `
+        <div>작성: ${formatDate(memo.createdAt)}</div>
+        <div>수정: ${formatDate(memo.updatedAt)}</div>`;
+      setStatus("저장됨", true);
+    }
+
+    function scheduleSave() {
+      setStatus("저장 중…", false);
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(saveMemo, 500);
+    }
+
+    function createMemo() {
+      syncFromForm();
+      const now = new Date().toISOString();
+      const memo = {
+        id: uid(),
+        title: "",
+        body: "",
+        category: filterCategory !== "all" ? filterCategory : "daily",
+        createdAt: now,
+        updatedAt: now,
+        comments: [],
+      };
+      memos.unshift(memo);
+      activeId = memo.id;
+      persist();
+      showEditor(true);
+      fillEditor(memo);
+      renderList();
+      el.title.focus();
+      setStatus("새 메모", false);
+    }
+
+    function deleteMemo() {
+      const memo = getActive();
+      if (!memo) return;
+      if (!confirm(`「${memo.title.trim() || "제목 없음"}」 메모를 삭제할까요?`)) return;
+      memos = memos.filter((m) => m.id !== activeId);
+      activeId = memos.length ? memos[0].id : null;
+      persist();
+      if (activeId) {
+        showEditor(true);
+        fillEditor(getActive());
+      } else {
+        showEditor(false);
+      }
+      renderList();
+    }
+
+    function addComment(text) {
+      const memo = getActive();
+      if (!memo || !text.trim()) return;
+      memo.comments.push({
+        id: uid(),
+        text: text.trim(),
+        createdAt: new Date().toISOString(),
+      });
+      memo.updatedAt = new Date().toISOString();
+      persist();
+      renderComments(memo);
+      renderList();
+      el.dates.innerHTML = `
+        <div>작성: ${formatDate(memo.createdAt)}</div>
+        <div>수정: ${formatDate(memo.updatedAt)}</div>`;
+      el.commentInput.value = "";
+    }
+
+    function deleteComment(commentId) {
+      const memo = getActive();
+      if (!memo) return;
+      memo.comments = memo.comments.filter((c) => c.id !== commentId);
+      memo.updatedAt = new Date().toISOString();
+      persist();
+      renderComments(memo);
+      renderList();
+    }
+
+    function downloadMemo() {
+      const memo = getActive();
+      if (!memo) return;
+      syncFromForm();
+      const cat = getCategory(memo.category).label;
+      const text = [
+        `제목: ${memo.title || "(제목 없음)"}`,
+        `카테고리: ${cat}`,
+        `작성일: ${formatDate(memo.createdAt)}`,
+        `수정일: ${formatDate(memo.updatedAt)}`,
+        "",
+        "── 본문 ──",
+        memo.body,
+        "",
+      ];
+      if (memo.comments.length) {
+        text.push("── 댓글 ──");
+        memo.comments.forEach((c, i) => {
+          text.push(`[${i + 1}] ${formatDate(c.createdAt)}`);
+          text.push(c.text);
+          text.push("");
+        });
+      }
+      const blob = new Blob([text.join("\n")], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      const safeName = (memo.title || "memo").replace(/[\\/:*?"<>|]/g, "_").slice(0, 40);
+      a.href = url;
+      a.download = `${safeName}.txt`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setStatus("다운로드됨", true);
+    }
+
+    CATEGORIES.forEach((c) => {
+      const opt = document.createElement("option");
+      opt.value = c.id;
+      opt.textContent = c.label;
+      el.category.appendChild(opt);
+    });
+
+    load();
+    renderFilters();
+    renderList();
+
+    if (activeId && getActive()) {
+      showEditor(true);
+      fillEditor(getActive());
+    } else {
+      showEditor(false);
+    }
+
+    document.getElementById("btnNew").addEventListener("click", createMemo);
+    document.getElementById("btnSave").addEventListener("click", saveMemo);
+    document.getElementById("btnDelete").addEventListener("click", deleteMemo);
+    document.getElementById("btnDownload").addEventListener("click", downloadMemo);
+
+    [el.title, el.category, el.body].forEach((node) => {
+      node.addEventListener("input", () => {
+        updateCount();
+        scheduleSave();
+      });
+      node.addEventListener("change", scheduleSave);
+    });
+
+    el.commentForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      addComment(el.commentInput.value);
+      saveMemo();
+    });
+
+    window.addEventListener("beforeunload", () => {
+      syncFromForm();
+      persist();
+    });
+  </script>
+</body>
+</html>
